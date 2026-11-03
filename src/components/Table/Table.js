@@ -30,6 +30,7 @@ export class Table extends AppComponent {
     const currentStyles = $cell.getStyle(Object.keys(DEFAULT_STYLES));
 
     this.emit(`${this.name}:Select`, { $cell, currentStyles });
+    this.syncCurrentText($cell.attr("data-value"));
 
     const colId = $cell.attr("data-col");
     const rowId = parseInt($cell.attr("data-row")) + 1;
@@ -43,6 +44,13 @@ export class Table extends AppComponent {
       return this.selection.selectGroup(selection);
     }
     this.selection.select(selection);
+  }
+
+  // Store writes trigger a save, so skip no-ops: otherwise just opening a new table would save it.
+  syncCurrentText(text) {
+    if (this.store.getStore().currentText !== text) {
+      this.store.setStore((prev) => ({ ...prev, currentText: text }));
+    }
   }
 
   init() {
