@@ -4,7 +4,7 @@ import {
   DEFAULT_WIDTH,
   MIN_HEIGHT,
 } from "../../constants";
-import { camelcaseToDashed } from "../../core/utils";
+import { camelcaseToDashed, escapeHtml } from "../../core/utils";
 import { parse } from "./table.helpers";
 
 function getCellInlineStyles(styles = {}) {
@@ -27,11 +27,11 @@ function createCell(
   return `
     <div
       class="cell" data-type="cell"
-      data-col="${colIdx}" data-row="${rowIdx}" data-id="${rowIdx}:${colIdx}" data-value="${value}"
+      data-col="${colIdx}" data-row="${rowIdx}" data-id="${rowIdx}:${colIdx}" data-value="${escapeHtml(value)}"
       style="width: ${width}; ${getCellInlineStyles(styles)}"
       spellcheck="false" contenteditable
     >
-      ${parse(value)}
+      ${escapeHtml(parse(value))}
     </div>
   `;
 }

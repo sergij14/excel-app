@@ -2,7 +2,7 @@ import { AppComponent } from "../../core/AppComponent/AppComponent";
 import { confirmDialog } from "../../core/DOM/confirmDialog";
 import { $ } from "../../core/DOM/dom";
 import { activeRoute } from "../../core/Router/Router";
-import { debounce } from "../../core/utils";
+import { debounce, escapeHtml } from "../../core/utils";
 import { icon } from "../../icons";
 
 export class Header extends AppComponent {
@@ -19,7 +19,7 @@ export class Header extends AppComponent {
   getHTML() {
     const { tableTitle } = this.store.getStore();
     return `
-        <input type="text" value="${tableTitle}" class="excel-title" aria-label="Table name" />
+        <input type="text" value="${escapeHtml(tableTitle)}" class="excel-title" aria-label="Table name" />
         <div class="excel-actions">
           <button data-type="delete" class="btn btn-danger-quiet">${icon("trash")}Delete</button>
           <button data-type="exit" class="btn">${icon("exit")}Exit</button>

@@ -1,5 +1,6 @@
 import { Page } from "../core/Router/Page";
 import { $ } from "../core/DOM/dom";
+import { escapeHtml } from "../core/utils";
 import { icon } from "../icons";
 
 function createRecord(key) {
@@ -10,7 +11,7 @@ function createRecord(key) {
           <a href="#excel/${timestamp}" class="dashboard-card">
             ${icon("table")}
             <span class="dashboard-card-text">
-              <span class="dashboard-card-title">${tableTitle}</span>
+              <span class="dashboard-card-title">${escapeHtml(tableTitle)}</span>
               <span class="dashboard-card-date">${date}</span>
             </span>
           </a>

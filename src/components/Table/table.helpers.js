@@ -57,7 +57,7 @@ export function resizeHandler(ev, $el) {
         height = newHeight < MIN_HEIGHT ? MIN_HEIGHT : newHeight;
 
         $resizer.css({ bottom: `${-delta}px` });
-        $tooltip.text(`Weight: ${height}px`);
+        $tooltip.text(`Height: ${height}px`);
       }
     };
 
