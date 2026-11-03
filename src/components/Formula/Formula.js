@@ -15,9 +15,9 @@ export class Formula extends AppComponent {
 
   getHTML() {
     return `
-    <div class="w-[60px] bg-gray-100 border-r centered-cell">fx</div>
+    <div class="excel-formula-label">fx</div>
     <div class="flex-grow">
-      <input class="w-full px-2 focus:outline-none" type="text" />
+      <input class="excel-formula-input" type="text" aria-label="Cell formula" />
     </div>
     `;
   }

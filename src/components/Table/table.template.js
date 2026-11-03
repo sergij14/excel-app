@@ -47,9 +47,9 @@ function createCol(col = "", idx = "", width = "", height = "") {
 
 function createRow(row = "", idx = "", height = "") {
   return `
-      <div class="inline-flex" data-type="resizable" data-row="${idx}" style="height: ${height}">
+      <div class="sheet-row ${idx ? "" : "sheet-head"}" data-type="resizable" data-row="${idx}" style="height: ${height}">
           <div class="row" data-is-row="${idx}">
-              ${idx ? idx : "-"}
+              ${idx}
               ${
                 idx
                   ? '<div class="resize resize-row" data-resize="row"></div>'

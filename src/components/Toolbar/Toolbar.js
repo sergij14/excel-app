@@ -1,6 +1,5 @@
 import { DEFAULT_STYLES } from "../../constants";
 import { AppStateComponent } from "../../core/AppComponent/AppStateComponent";
-import { $ } from "../../core/DOM/dom";
 import { createToolbar } from "./toolbar.template";
 
 export class Toolbar extends AppStateComponent {
@@ -34,9 +33,9 @@ export class Toolbar extends AppStateComponent {
   }
 
   onClick(ev) {
-    const $target = $(ev.target);
-    if ($target.dataset.type === "toolbar-btn") {
-      const value = JSON.parse($target.dataset.value);
+    const button = ev.target.closest('[data-type="toolbar-btn"]');
+    if (button) {
+      const value = JSON.parse(button.dataset.value);
       this.setState({ ...value });
 
       this.emit(`${this.name}:ApplyStyle`, value);

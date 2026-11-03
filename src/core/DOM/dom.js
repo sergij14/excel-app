@@ -92,7 +92,7 @@ export class Dom {
   }
 
   scrollTo() {
-    this.$el.scrollIntoView({ block: "end", inline: "end" });
+    this.$el.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   removeClass(cn) {

@@ -34,7 +34,7 @@
 | Styling | Tailwind CSS 3.4 with `@apply` directives |
 | Bundler | Vite 6 |
 | Testing | Vitest with jsdom |
-| Icons | Font Awesome 6 |
+| Icons | Inline SVG (`src/icons.js`) |
 
 ---
 

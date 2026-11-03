@@ -1,7 +1,9 @@
 import { AppComponent } from "../../core/AppComponent/AppComponent";
+import { confirmDialog } from "../../core/DOM/confirmDialog";
 import { $ } from "../../core/DOM/dom";
 import { activeRoute } from "../../core/Router/Router";
 import { debounce } from "../../core/utils";
+import { icon } from "../../icons";
 
 export class Header extends AppComponent {
   static cn = "excel-header";
@@ -17,24 +19,30 @@ export class Header extends AppComponent {
   getHTML() {
     const { tableTitle } = this.store.getStore();
     return `
-        <input type="text" value="${tableTitle}" class="focus:outline-none" />
-        <div class="flex gap-2">
-          <button data-type="delete" class="header-btn"><i class="fa-solid fa-trash"></i>Delete</button>
-          <button data-type="exit" class="header-btn"><i class="fa-solid fa-arrow-right-from-bracket"></i>Exit</button>
+        <input type="text" value="${tableTitle}" class="excel-title" aria-label="Table name" />
+        <div class="excel-actions">
+          <button data-type="delete" class="btn btn-danger-quiet">${icon("trash")}Delete</button>
+          <button data-type="exit" class="btn">${icon("exit")}Exit</button>
         </div>
       `;
   }
 
-  onClick(ev) {
-    const $target = $(ev.target);
+  async onClick(ev) {
+    const action = ev.target.closest("[data-type]")?.dataset.type;
 
-    if ($target.dataset.type === "delete") {
-      const decision = confirm("Are you sure you want to delete table?");
-      if (decision) {
-        localStorage.removeItem(`excel:${activeRoute.getParams().list[0]}`);
+    if (action === "delete") {
+      const storageKey = `excel:${activeRoute.getParams().list[0]}`;
+      const confirmed = await confirmDialog({
+        title: "Delete this table?",
+        message: "This permanently removes the table and its data.",
+        confirmLabel: "Delete",
+      });
+
+      if (confirmed) {
+        localStorage.removeItem(storageKey);
         activeRoute.navigate("/");
       }
-    } else if ($target.dataset.type === "exit") {
+    } else if (action === "exit") {
       activeRoute.navigate("/");
     }
   }

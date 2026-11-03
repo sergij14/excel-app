@@ -1,13 +1,19 @@
 import { Page } from "../core/Router/Page";
 import { $ } from "../core/DOM/dom";
+import { icon } from "../icons";
 
 function createRecord(key) {
   const { date, tableTitle } = JSON.parse(localStorage.getItem(key));
   const timestamp = key.split(":")[1];
   return `
-        <li class="dashboard-list-item">
-          <a href="#excel/${timestamp}">${tableTitle}</a>
-          <span class="min-w-max">${date}</span>
+        <li>
+          <a href="#excel/${timestamp}" class="dashboard-card">
+            ${icon("table")}
+            <span class="dashboard-card-text">
+              <span class="dashboard-card-title">${tableTitle}</span>
+              <span class="dashboard-card-date">${date}</span>
+            </span>
+          </a>
         </li>
   `;
 }
@@ -16,19 +22,14 @@ function createRecordsTable() {
   const keys = getAllKeys();
 
   if (!keys.length) {
-    return `<p class="dashboard-list">There are no tables created</p>`;
+    return `<p class="dashboard-empty">There are no tables created</p>`;
   }
 
   return `
-    <div class="dashboard-list">
-      <div class="dashboard-list-header">
-        <span>Table Name</span>
-        <span>Creation Date</span>
-      </div>
-      <ul>
-        ${keys.map(createRecord).join("")}
-      </ul>
-    </div>
+    <h2 class="dashboard-section-title">Your tables</h2>
+    <ul class="dashboard-list">
+      ${keys.map(createRecord).join("")}
+    </ul>
   `;
 }
 
@@ -49,13 +50,15 @@ export class DashboardPage extends Page {
   getContainer() {
     const now = new Date().getTime();
     const $container = $.create("div", "dashboard").html(`
-        <h1 class="dashboard-title">Excel App</h1>
-        <div class="dashboard-header">
+        <header class="dashboard-header">
           <div class="dashboard-header-content">
-            <a href="#excel/${now}" class="dashboard-header-item">New Table</a>
+            <h1 class="dashboard-title">${icon("table")}Excel App</h1>
+            <a href="#excel/${now}" class="btn btn-primary">${icon("plus")}New table</a>
           </div>
-        </div>
-        ${createRecordsTable()}
+        </header>
+        <main class="dashboard-content">
+          ${createRecordsTable()}
+        </main>
       `);
 
     return $container;

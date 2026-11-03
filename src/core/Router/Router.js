@@ -1,4 +1,5 @@
 import { $ } from "../../core/DOM/dom";
+import { icon } from "../../icons";
 
 export const activeRoute = {
   getPath() {
@@ -17,11 +18,9 @@ export const activeRoute = {
 
 function createLoader() {
   return {
-    $loader: $.create("div", "loader").html(
-      '<i class="fa-solid fa-spinner"></i>Loading...'
-    ),
+    $loader: $.create("div", "loader").html(`${icon("spinner")}Loading...`),
     $error: $.create("div", "error").html(
-      "<i class='fa-solid fa-circle-exclamation'></i>Couldn't render the page"
+      `${icon("alert")}Couldn't render the page`
     ),
   };
 }
