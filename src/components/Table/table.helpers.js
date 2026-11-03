@@ -1,5 +1,6 @@
 import { $ } from "../../core/DOM/dom";
 import { MIN_HEIGHT, MIN_WIDTH } from "../../constants";
+import { evaluate } from "./table.formula";
 
 export function getNextCellSelector(key, { id, maxRow, maxCol }) {
   const MIN = 0;
@@ -90,7 +91,7 @@ export function resizeHandler(ev, $el) {
 export function parse(value = "") {
   if (value.startsWith("=")) {
     try {
-      return eval(value.slice(1));
+      return evaluate(value.slice(1));
     } catch (err) {
       console.warn("Error while parsing cell value:", err.message);
       return value;

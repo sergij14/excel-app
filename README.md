@@ -19,7 +19,7 @@
 | Column/row resizing | Drag-to-resize with visual boundaries and size tooltips |
 | Cell selection | Click, Ctrl+click multi-select, keyboard navigation (arrow keys, Tab, Enter) |
 | Formula bar | Synced input that reflects and updates the active cell's value |
-| Formula parsing | `=` prefix triggers JavaScript expression evaluation |
+| Formula parsing | `=` prefix evaluates arithmetic and `Math` functions |
 | Text formatting | Bold, italic, underline, text alignment — applied per cell |
 | Persistent state | All data auto-saved to LocalStorage with debounced writes |
 | Multi-table support | Dashboard page lists all tables; create new or revisit existing ones |
@@ -234,17 +234,17 @@ $cells.forEach((el) => $(el).css({ width: `${width}px` }));
 
 The resize operation is wrapped in a Promise that only resolves on `mouseup`, and the state update happens **once** at the end — not on every `mousemove`. The visual feedback (resizer line, tooltip) updates during drag, but the store write only happens at completion.
 
-### Challenge 2: Formula Parsing Without a Parser
+### Challenge 2: Evaluating Formulas Without `eval()`
 
-**Problem**: Users expect `=2+2` to display `4`, `=Math.sqrt(16)` to display `4`, etc.
+**Problem**: Users expect `=2+2` to display `4`, `=Math.sqrt(16)` to display `4`, etc. — but cell contents must never run as code.
 
-**Solution**: Used `eval()` for expression evaluation, wrapped in a try-catch:
+**Solution**: A small recursive-descent parser in `table.formula.js` computes the result directly, with no runtime dependency. `parse()` falls back to the raw text when a formula is invalid:
 
 ```javascript
 export function parse(value = '') {
   if (value.startsWith('=')) {
     try {
-      return eval(value.slice(1));
+      return evaluate(value.slice(1));
     } catch (err) {
       return value;
     }
@@ -253,7 +253,7 @@ export function parse(value = '') {
 }
 ```
 
-**Trade-off acknowledged**: `eval()` is a security concern in production. For this project, the trade-off was acceptable because (a) it's a client-only application with no server-side execution, (b) the user is only evaluating their own input, and (c) building a full expression parser was outside the scope. A production version would use a sandboxed expression evaluator or a proper AST-based parser.
+**Supported syntax**: numbers, `+ - * / % **`, parentheses, and `Math` members such as `Math.PI` and `Math.max(1, 2)`. Anything else — other identifiers, strings, or inherited properties like `Math.constructor` — is rejected, so the cell shows the text as typed.
 
 ### Challenge 3: Preventing State Update Storms
 
@@ -422,9 +422,14 @@ The Table generates its complete HTML string in a single pass using `createTable
 - Multi-path route matching
 - Fallback behavior for unknown routes
 
-### Why Only Store and Router?
+**Formula parsing** — 60 test cases covering:
+- Arithmetic, operator precedence, and `Math` members
+- Fallback to raw text for invalid formulas
+- Rejection of anything that would execute code
 
-These are the **two framework primitives** that all other code depends on. If the Store or Router has a bug, everything breaks. Testing them provides the highest confidence-per-test-written ratio.
+### Why These Three?
+
+The Store and Router are the **two framework primitives** that all other code depends on. If either has a bug, everything breaks. Testing them provides the highest confidence-per-test-written ratio. Formula parsing is pure logic that handles untrusted cell text, so it is both cheap to test and important to get right.
 
 DOM-dependent component tests (Table, Formula, Toolbar) would require extensive jsdom mocking of `getBoundingClientRect`, `scrollIntoView`, contenteditable behavior, etc. — the effort-to-value ratio is poor for a project of this scope.
 
@@ -440,12 +445,11 @@ DOM-dependent component tests (Table, Formula, Toolbar) would require extensive 
 
 ### In a Production Context
 
-1. **Replace `eval()` with a proper expression parser** — Use a library like `math.js` or build a tokenizer/AST parser for formulas
-2. **Virtual scrolling for large datasets** — The current approach renders all 520 cells upfront; a virtual scroller would be needed for thousands of rows
-3. **Undo/Redo stack** — The Store's immutable update pattern makes this straightforward: maintain a state history array
-4. **Cell references in formulas** — Support `=A1+B2` syntax by resolving cell references before evaluation
-5. **Collaborative editing** — Replace LocalStorage with a backend + WebSocket layer
-6. **Accessibility** — Add ARIA roles (`role="grid"`, `role="gridcell"`), keyboard shortcuts, screen reader support
+1. **Virtual scrolling for large datasets** — The current approach renders all 520 cells upfront; a virtual scroller would be needed for thousands of rows
+2. **Undo/Redo stack** — The Store's immutable update pattern makes this straightforward: maintain a state history array
+3. **Cell references in formulas** — Support `=A1+B2` syntax by resolving cell references during evaluation
+4. **Collaborative editing** — Replace LocalStorage with a backend + WebSocket layer
+5. **Accessibility** — Add ARIA roles (`role="grid"`, `role="gridcell"`), keyboard shortcuts, screen reader support
 
 ### Architectural Improvements
 
