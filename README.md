@@ -19,7 +19,8 @@
 | Column/row resizing | Drag-to-resize with visual boundaries and size tooltips |
 | Cell selection | Click, Ctrl+click multi-select, keyboard navigation (arrow keys, Tab, Enter) |
 | Formula bar | Synced input that reflects and updates the active cell's value |
-| Formula parsing | `=` prefix evaluates arithmetic and `Math` functions |
+| Formulas | Cell references (`=A1*B2`), ranges in `SUM`, `AVERAGE`, `MIN`, `MAX` and `COUNT`, arithmetic and `Math` members — parsed without `eval()` |
+| Dependency graph | Editing a cell recalculates only the cells downstream of it, in dependency order; circular references show `#CYCLE!` with the cycle's path |
 | Text formatting | Bold, italic, underline, text alignment — applied per cell |
 | Persistent state | All data auto-saved to LocalStorage with debounced writes |
 | Multi-table support | Dashboard page lists all tables; create new or revisit existing ones |
@@ -238,24 +239,26 @@ The resize operation is wrapped in a Promise that only resolves on `mouseup`, an
 
 **Problem**: Users expect `=2+2` to display `4`, `=Math.sqrt(16)` to display `4`, etc. — but cell contents must never run as code.
 
-**Solution**: A small recursive-descent parser in `table.formula.js` computes the result directly, with no runtime dependency. `parse()` falls back to the raw text when a formula is invalid:
+**Solution**: A small recursive-descent parser in `table.formula.js` turns a formula into a tree (`parseFormula`), and `evaluateFormula` walks that tree, with no runtime dependency. Parsing and evaluating are separate so the sheet can read which cells a formula uses before computing it. A formula that doesn't parse shows as typed, in red, with the parse error as its tooltip.
 
-```javascript
-export function parse(value = '') {
-  if (value.startsWith('=')) {
-    try {
-      return evaluate(value.slice(1));
-    } catch (err) {
-      return value;
-    }
-  }
-  return value;
-}
-```
+**Supported syntax**: numbers, `+ - * / % **`, parentheses, cell references (`A1`, case-insensitive), ranges as function arguments (`SUM(A1:B3)`), the functions `SUM`, `AVERAGE`, `MIN`, `MAX` and `COUNT`, and `Math` members such as `Math.PI` and `Math.max(1, 2)`. Anything else — other identifiers, strings, or inherited properties like `Math.constructor` — is rejected.
 
-**Supported syntax**: numbers, `+ - * / % **`, parentheses, and `Math` members such as `Math.PI` and `Math.max(1, 2)`. Anything else — other identifiers, strings, or inherited properties like `Math.constructor` — is rejected, so the cell shows the text as typed.
+**Values and errors** follow spreadsheet rules: an empty cell is `0` in arithmetic, numeric text is a number, and other text gives `#VALUE!`. Inside a function, a reference skips empty and text cells, while a value passed directly must be a number. A reference outside the table gives `#REF!`, `AVERAGE` of no numbers `#DIV/0!`, and an error passes on to every cell that reads it.
 
-### Challenge 3: Preventing State Update Storms
+### Challenge 3: Recalculating Only What Changed
+
+**Problem**: Once cells read other cells, an edit has to update every cell that depends on it — directly or through a chain — each after the cells it reads, and without looping forever on `A1 = B1, B1 = A1`. Recomputing the whole sheet on every keystroke would be wasteful, and recomputing in the wrong order gives wrong results (in `D1 = B1 + C1` where both read `A1`, `D1` must come last).
+
+**Solution**: `Sheet` (`table.sheet.js`) keeps a dependency graph: for each cell, the cells it reads (precedents) and the cells that read it (dependents). Editing a cell:
+
+1. Re-parses it and replaces its edges in the graph.
+2. Collects the cell and everything downstream of it by walking dependents.
+3. Orders those cells with **Kahn's algorithm**: a cell is computed once all of its precedents inside the set are done. Cells outside the set keep their cached values.
+4. Marks whatever Kahn's algorithm can't order as `#CYCLE!`. A breadth-first search finds each cell's shortest path back to itself, so the tooltip names the cycle (`Circular reference: A1 → B1 → A1`); cells that only read from a cycle say so.
+
+`set()` returns the ids it recalculated, and the Table updates only those cells in the DOM. The selected cell is the one being edited, so it shows its formula, and every other cell shows its result.
+
+### Challenge 4: Preventing State Update Storms
 
 **Problem**: As users type in cells, every keystroke triggers a state update → store notification → subscriber checks → potential re-renders. This could cause performance issues.
 
@@ -266,7 +269,7 @@ export function parse(value = '') {
 3. **Debounced persistence** — `StateProcessor` wraps `LocalStorageClient.save()` with a 300ms debounce, batching rapid writes
 4. **Debounced Header input** — The table title input is also debounced at 300ms
 
-### Challenge 4: Clean Component Teardown
+### Challenge 5: Clean Component Teardown
 
 **Problem**: Navigating between pages means components must be fully destroyed — event listeners removed, store subscriptions cancelled, emitter subscriptions cleared. Memory leaks in SPAs are silent and cumulative.
 
@@ -401,6 +404,9 @@ The Store deep-clones state on every read (`getStore()`) and write (`setStore()`
 ### 5. Template Rendering
 The Table generates its complete HTML string in a single pass using `createTable()`, then assigns it via `innerHTML`. This is **faster** than creating individual DOM nodes in a loop because the browser can batch-parse the HTML string.
 
+### 6. Incremental Recalculation
+An edit recomputes only the edited cell and its dependents, each exactly once, and only those cells are touched in the DOM. Every formula is parsed once, when it is typed, not on every recalculation.
+
 ---
 
 ## 9. Testing Strategy
@@ -427,11 +433,17 @@ The Table generates its complete HTML string in a single pass using `createTable
 - Fallback to raw text for invalid formulas
 - Rejection of anything that would execute code
 
-### Why These Three?
+**Sheet engine** — 53 test cases covering:
+- References, ranges and functions, with spreadsheet rules for empty cells, text and errors
+- Recalculation order (a diamond of dependencies), and that an edit returns only its dependents
+- Re-linking when a formula's references change, and clearing cells
+- Cycles: self-reference, longer cycles with their paths, cells downstream of a cycle, and recovery once a cycle is broken
 
-The Store and Router are the **two framework primitives** that all other code depends on. If either has a bug, everything breaks. Testing them provides the highest confidence-per-test-written ratio. Formula parsing is pure logic that handles untrusted cell text, so it is both cheap to test and important to get right.
+**Table** — 8 jsdom test cases covering the formula bar, the selected cell showing its formula, dependents updating in the DOM, and error marking.
 
-DOM-dependent component tests (Table, Formula, Toolbar) would require extensive jsdom mocking of `getBoundingClientRect`, `scrollIntoView`, contenteditable behavior, etc. — the effort-to-value ratio is poor for a project of this scope.
+### Why These?
+
+The Store and Router are the **two framework primitives** that all other code depends on. If either has a bug, everything breaks. Formula parsing and the sheet engine are pure logic that handles untrusted cell text and is easy to get subtly wrong (order of recalculation, cycles), so they are cheap to test and important to get right.
 
 ### Test Infrastructure
 
@@ -447,9 +459,8 @@ DOM-dependent component tests (Table, Formula, Toolbar) would require extensive 
 
 1. **Virtual scrolling for large datasets** — The current approach renders all 520 cells upfront; a virtual scroller would be needed for thousands of rows
 2. **Undo/Redo stack** — The Store's immutable update pattern makes this straightforward: maintain a state history array
-3. **Cell references in formulas** — Support `=A1+B2` syntax by resolving cell references during evaluation
-4. **Collaborative editing** — Replace LocalStorage with a backend + WebSocket layer
-5. **Accessibility** — Add ARIA roles (`role="grid"`, `role="gridcell"`), keyboard shortcuts, screen reader support
+3. **Collaborative editing** — Replace LocalStorage with a backend + WebSocket layer
+4. **Accessibility** — Add ARIA roles (`role="grid"`, `role="gridcell"`), keyboard shortcuts, screen reader support
 
 ### Architectural Improvements
 
