@@ -83,4 +83,53 @@ describe("Table and formula bar", () => {
 
     expect(onStoreWrite).not.toHaveBeenCalled();
   });
+
+  it("shows the selected cell's formula and every other cell's result", () => {
+    setup({ "0:0": "=1+2", "0:1": "=A1*2" });
+
+    select("0:0");
+    expect(cell("0:0").textContent).toBe("=1+2");
+    expect(cell("0:1").textContent.trim()).toBe("6");
+
+    select("0:1");
+    expect(cell("0:0").textContent).toBe("3");
+    expect(cell("0:1").textContent).toBe("=A1*2");
+  });
+
+  it("updates cells that read an edited cell", () => {
+    setup({ "0:0": "1", "0:1": "=A1*10", "0:2": "=B1+1" });
+
+    select("0:0");
+    typeInto("0:0", "5");
+
+    expect(cell("0:1").textContent).toBe("50");
+    expect(cell("0:2").textContent).toBe("51");
+  });
+
+  it("updates cells that read a cell edited from the formula bar", () => {
+    const { formula } = setup({ "1:0": "=A1+1" });
+
+    select("0:0");
+    formula.value = "41";
+    formula.dispatchEvent(new Event("input", { bubbles: true }));
+
+    expect(cell("1:0").textContent).toBe("42");
+  });
+
+  it("marks a cell whose result is an error and explains why", () => {
+    setup({ "0:1": "=A1" });
+
+    select("0:0");
+    typeInto("0:0", "=B1");
+
+    expect(cell("0:1").textContent).toBe("#CYCLE!");
+    expect(cell("0:1").classList).toContain("cell-error");
+    expect(cell("0:1").title).toBe("Circular reference: B1 → A1 → B1");
+
+    typeInto("0:0", "7");
+
+    expect(cell("0:1").textContent).toBe("7");
+    expect(cell("0:1").classList).not.toContain("cell-error");
+    expect(cell("0:1").title).toBe("");
+  });
 });

@@ -1,13 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parse } from "../../../src/components/Table/table.helpers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Sheet } from "../../../src/components/Table/table.sheet";
 
-describe("parse", () => {
-  beforeEach(() => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-  });
+// The value a formula gives in a sheet of its own.
+function sheetWith(formula) {
+  return new Sheet({ rows: 20, cols: 26 }, { "0:0": formula });
+}
+const parse = (formula = "") => sheetWith(formula).value("0:0");
 
+describe("formula evaluation", () => {
   afterEach(() => {
-    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -77,8 +78,9 @@ describe("parse", () => {
     "=Infinity",
     '="a"+"b"',
   ])("returns the raw text for invalid formula: %s", (formula) => {
-    expect(parse(formula)).toBe(formula);
-    expect(console.warn).toHaveBeenCalled();
+    const sheet = sheetWith(formula);
+    expect(sheet.value("0:0")).toBe(formula);
+    expect(sheet.error("0:0")).not.toBe("");
   });
 
   it.each([

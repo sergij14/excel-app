@@ -5,7 +5,6 @@ import {
   MIN_HEIGHT,
 } from "../../constants";
 import { camelcaseToDashed, escapeHtml } from "../../core/utils";
-import { parse } from "./table.helpers";
 
 function getCellInlineStyles(styles = {}) {
   styles = { ...DEFAULT_STYLES, ...styles };
@@ -17,8 +16,10 @@ function getCellInlineStyles(styles = {}) {
     .join("; ");
 }
 
+// `shown` is what the cell displays (a formula's result), `value` the text
+// as typed; `error` explains an error result or a formula that didn't parse.
 function createCell(
-  value = "",
+  { value = "", shown = "", error = "" },
   rowIdx = "",
   colIdx = "",
   width = "",
@@ -26,12 +27,13 @@ function createCell(
 ) {
   return `
     <div
-      class="cell" data-type="cell"
+      class="cell${error ? " cell-error" : ""}" data-type="cell"
       data-col="${colIdx}" data-row="${rowIdx}" data-id="${rowIdx}:${colIdx}" data-value="${escapeHtml(value)}"
+      ${error ? `title="${escapeHtml(error)}"` : ""}
       style="width: ${width}; ${getCellInlineStyles(styles)}"
       spellcheck="false" contenteditable
     >
-      ${escapeHtml(parse(value))}
+      ${escapeHtml(shown)}
     </div>
   `;
 }
@@ -73,10 +75,16 @@ function getHeight(rowState, idx) {
   return `${rowState[idx] || MIN_HEIGHT}px`;
 }
 
-function getCellData({ dataState, dataStyles }, rowIdx, colIdx) {
+function getCellData({ dataStyles }, sheet, rowIdx, colIdx) {
+  const id = `${rowIdx}:${colIdx}`;
+
   return {
-    value: dataState[`${rowIdx}:${colIdx}`],
-    styles: dataStyles[`${rowIdx}:${colIdx}`],
+    content: {
+      value: sheet.raw(id),
+      shown: sheet.display(id),
+      error: sheet.error(id),
+    },
+    styles: dataStyles[id],
   };
 }
 
@@ -84,20 +92,16 @@ function mapCol(colState) {
   return (_, idx) => createCol(getChar(idx), idx, getWidth(colState, idx));
 }
 
-function mapCell({ colState, dataState, dataStyles }, rowIdx) {
+function mapCell(state, sheet, rowIdx) {
   return (_, colIdx) => {
-    const { value, styles } = getCellData(
-      { dataState, dataStyles },
-      rowIdx,
-      colIdx
-    );
-    const cellWidth = getWidth(colState, colIdx);
+    const { content, styles } = getCellData(state, sheet, rowIdx, colIdx);
+    const cellWidth = getWidth(state.colState, colIdx);
 
-    return createCell(value, rowIdx, colIdx, cellWidth, styles);
+    return createCell(content, rowIdx, colIdx, cellWidth, styles);
   };
 }
 
-export function createTable(rowsCount = 20, state) {
+export function createTable(rowsCount = 20, state, sheet) {
   const colsCount = CHAR_CODES.Z - CHAR_CODES.A + 1;
   const rows = [];
 
@@ -111,7 +115,7 @@ export function createTable(rowsCount = 20, state) {
   for (let rowIdx = 0; rowIdx < rowsCount; rowIdx++) {
     const cells = new Array(colsCount)
       .fill("")
-      .map(mapCell(state, rowIdx))
+      .map(mapCell(state, sheet, rowIdx))
       .join("");
 
     rows.push(

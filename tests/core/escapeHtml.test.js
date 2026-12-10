@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createTable } from "../../src/components/Table/table.template";
+import { Sheet } from "../../src/components/Table/table.sheet";
 import { Header } from "../../src/components/Header/Header";
 import { $ } from "../../src/core/DOM/dom";
 import { escapeHtml } from "../../src/core/utils";
@@ -15,6 +16,11 @@ function emptyState(overrides = {}) {
     dataStyles: {},
     ...overrides,
   };
+}
+
+function renderTable(dataState) {
+  const sheet = new Sheet({ rows: 1, cols: 26 }, dataState);
+  return render(createTable(1, emptyState({ dataState }), sheet));
 }
 
 function render(html) {
@@ -43,9 +49,7 @@ describe("rendering stored text", () => {
   });
 
   it("cell text renders literally and keeps its raw value", () => {
-    const table = render(
-      createTable(1, emptyState({ dataState: { "0:0": NASTY } }))
-    );
+    const table = renderTable({ "0:0": NASTY });
     const cell = table.querySelector('[data-id="0:0"]');
 
     expect(table.querySelector("img")).toBeNull();
@@ -54,20 +58,19 @@ describe("rendering stored text", () => {
   });
 
   it("a formula that fails to parse still renders literally", () => {
-    const value = `=<img src=x>`;
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const table = render(
-      createTable(1, emptyState({ dataState: { "0:0": value } }))
-    );
+    const value = `=<img src=x onerror="window.hacked=1">`;
+    const table = renderTable({ "0:0": value });
+    const cell = table.querySelector('[data-id="0:0"]');
 
     expect(table.querySelector("img")).toBeNull();
-    expect(table.querySelector('[data-id="0:0"]').dataset.value).toBe(value);
+    expect(cell.dataset.value).toBe(value);
+    expect(cell.textContent.trim()).toBe(value);
+    // The parse error quotes the formula; it lands in the title as text.
+    expect(cell.title).toContain(`<img src=x onerror="window.hacked=1">`);
   });
 
   it("formula results still render", () => {
-    const table = render(
-      createTable(1, emptyState({ dataState: { "0:0": "=1+2" } }))
-    );
+    const table = renderTable({ "0:0": "=1+2" });
     const cell = table.querySelector('[data-id="0:0"]');
 
     expect(cell.textContent.trim()).toBe("3");

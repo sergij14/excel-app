@@ -162,6 +162,9 @@ body {
   .cell {
     @apply overflow-hidden border-b border-r border-line-subtle bg-canvas px-1.5 py-0.5 outline-none;
   }
+  .cell-error {
+    @apply text-danger;
+  }
   .col {
     @apply relative flex select-none items-center justify-center border-b border-r bg-surface text-xs text-content-muted;
   }
